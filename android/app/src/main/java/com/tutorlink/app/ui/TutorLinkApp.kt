@@ -54,7 +54,8 @@ import com.tutorlink.app.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorLinkApp(vm: AppViewModel) {
-    TemaTutorLink {
+    TemaTutorLink(vm.modoTema) {
+        BarrasDelSistema()
         val snackbar = remember { SnackbarHostState() }
         LaunchedEffect(vm.mensaje) {
             vm.mensaje?.let {
@@ -116,6 +117,7 @@ private fun Marco(vm: AppViewModel, pantalla: Pantalla, snackbar: SnackbarHostSt
                 },
                 actions = {
                     if (principal) {
+                        BotonTema(vm)
                         IconButton(onClick = { ajustesHuella = true }) {
                             Icon(painterResource(R.drawable.ic_fingerprint), "Ingreso con huella")
                         }
@@ -233,7 +235,7 @@ private fun Titulo(vm: AppViewModel, pantalla: Pantalla) {
             }
         }
         Pantalla.Principal -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.logo_tutorlink), null, Modifier.size(34.dp))
+            Image(painterResource(logoMarca()), null, Modifier.size(34.dp))
             Spacer(Modifier.width(10.dp))
             AnimatedContent(vm.pestana, label = "titulo") { pestana ->
                 Text(

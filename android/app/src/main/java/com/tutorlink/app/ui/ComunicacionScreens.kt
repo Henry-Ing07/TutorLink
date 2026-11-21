@@ -206,10 +206,11 @@ private fun Burbuja(texto: String, hora: String, mio: Boolean, modifier: Modifie
                 shadowElevation = 1.dp,
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Text(texto, color = if (mio) Color.White else MaterialTheme.colorScheme.onSurface)
+                    Text(texto, color = if (mio) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
                     Text(
                         hora, Modifier.align(Alignment.End), style = MaterialTheme.typography.labelSmall,
-                        color = if (mio) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (mio) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -262,7 +263,7 @@ fun AvisosEnviadosScreen(vm: AppViewModel, padding: PaddingValues, lista: LazyLi
                                 Spacer(Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     anuncio.materia?.let { Etiqueta(it, Marca.deTexto(it)) }
-                                    Etiqueta("${anuncio.destinatarios} destinatario(s)", Marca.azulOscuro)
+                                    Etiqueta("${anuncio.destinatarios} destinatario(s)", MaterialTheme.colorScheme.secondary)
                                 }
                             }
                         }
@@ -295,7 +296,8 @@ fun NuevoAvisoScreen(vm: AppViewModel, padding: PaddingValues) {
                     ) {
                         Text(
                             texto, Modifier.padding(vertical = 10.dp).fillMaxWidth(),
-                            color = if (f.destino == destino) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (f.destino == destino) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             style = MaterialTheme.typography.labelLarge,
                         )

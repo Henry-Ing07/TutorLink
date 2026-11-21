@@ -1,10 +1,12 @@
 package com.tutorlink.app.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tutorlink.app.avisos.AvisosWorker
@@ -69,6 +71,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val sesion = Sesion(app).also { it.limpiarAlAbrir() }
     private val api = Api(sesion)
     val huella = Huella(app)
+
+    // Ajustes del celular que no dependen de la sesión (no se borran al cerrarla).
+    private val ajustes = app.getSharedPreferences("tutorlink_ajustes", Context.MODE_PRIVATE)
+
+    var modoTema by mutableStateOf(
+        ModoTema.entries.firstOrNull { it.name == ajustes.getString("tema", null) } ?: ModoTema.SISTEMA,
+    )
+        private set
+
+    fun cambiarTema(modo: ModoTema) {
+        modoTema = modo
+        ajustes.edit { putString("tema", modo.name) }
+    }
 
     /** Cuenta asociada a la huella (null si no está activada). */
     var cuentaHuella by mutableStateOf(huella.cuenta.takeIf { huella.activada })
