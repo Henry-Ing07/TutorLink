@@ -78,6 +78,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.tutorlink.app.R
 import org.json.JSONObject
 import kotlin.math.cos
@@ -89,6 +90,10 @@ fun AccesoScreen(vm: AppViewModel) {
     var registro by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         FondoAnimado()
+        // Selector de tema también antes de iniciar sesión.
+        Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp).zIndex(1f)) {
+            BotonTema(vm, tinte = Color.White)
+        }
         Column(
             Modifier.fillMaxSize().statusBarsPadding().imePadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
@@ -139,6 +144,7 @@ fun AccesoScreen(vm: AppViewModel) {
 
 @Composable
 private fun FondoAnimado() {
+    val colores = Marca.fondoAcceso(LocalModoOscuro.current)
     val t = rememberInfiniteTransition(label = "fondo")
     val fase by t.animateFloat(
         0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(14000, easing = LinearEasing)), label = "fase",
@@ -146,7 +152,7 @@ private fun FondoAnimado() {
     Canvas(Modifier.fillMaxSize()) {
         drawRect(
             Brush.linearGradient(
-                listOf(Marca.azulOscuro, Marca.azul, Marca.azulClaro),
+                colores,
                 start = Offset(size.width * (0.5f + 0.5f * cos(fase)), 0f),
                 end = Offset(size.width * (0.5f - 0.5f * cos(fase)), size.height),
             ),
@@ -182,9 +188,9 @@ private fun LogoAnimado(pequeno: Boolean) {
             scaleY = escala.value
             translationY = dy.dp.toPx()
         },
-        shape = CircleShape, color = Color.White, shadowElevation = 12.dp,
+        shape = CircleShape, color = if (LocalModoOscuro.current) Marca.noche else Color.White, shadowElevation = 12.dp,
     ) {
-        Image(painterResource(R.drawable.logo_tutorlink), "Logo de TutorLink", Modifier.padding(tamano / 7))
+        Image(painterResource(logoMarca()), "Logo de TutorLink", Modifier.padding(tamano / 7))
     }
 }
 
@@ -200,7 +206,8 @@ private fun SelectorModo(registro: Boolean, onCambio: (Boolean) -> Unit) {
                 if (activo) MaterialTheme.colorScheme.primary else Color.Transparent, label = "fondo",
             )
             val letra by animateColorAsState(
-                if (activo) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, label = "letra",
+                if (activo) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                label = "letra",
             )
             Surface(
                 onClick = { onCambio(valor) }, modifier = Modifier.weight(1f),
@@ -262,7 +269,7 @@ private fun BotonPrincipal(texto: String, cargando: Boolean, habilitado: Boolean
     ) {
         AnimatedContent(cargando, label = "boton") { ocupado ->
             if (ocupado) {
-                CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.5.dp)
+                CircularProgressIndicator(Modifier.size(22.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.5.dp)
             } else {
                 Text(texto, style = MaterialTheme.typography.titleMedium)
             }
