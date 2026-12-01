@@ -2,7 +2,7 @@ from datetime import datetime, time, timedelta
 
 from flask import Blueprint, g, jsonify, request
 
-from . import horario, notificaciones
+from . import horario, notificaciones, servicio_clases
 from .extensions import db
 from .models import Clase, Serie, Usuario, clase_estudiante
 from .seguridad import ErrorApi, ahora, denegar, requiere
@@ -10,7 +10,6 @@ from .seguridad import ErrorApi, ahora, denegar, requiere
 bp = Blueprint("clases", __name__)
 
 MAX_ESTUDIANTES = 30
-ALCANCES = ("ocurrencia", "serie")
 
 
 def _leer_estudiantes(valor):
@@ -32,25 +31,6 @@ def _clase_propia(clase_id):
     if clase is None or clase.docente_id != g.usuario.id:
         denegar(f"clase:{clase_id}")
     return clase
-
-
-def _leer_alcance(datos, clase):
-    alcance = datos.get("alcance", "ocurrencia")
-    if alcance not in ALCANCES:
-        raise ErrorApi(400, "El alcance debe ser 'ocurrencia' o 'serie'")
-    if alcance == "serie" and clase.serie_id is None:
-        raise ErrorApi(400, "Esta clase no pertenece a una franja recurrente")
-    return alcance
-
-
-def _grupo(clase, alcance):
-    """La clase sola, o ella y las siguientes ocurrencias activas de su serie."""
-    if alcance == "ocurrencia":
-        return [clase]
-    return (Clase.query
-            .filter(Clase.serie_id == clase.serie_id, Clase.estado == "activa",
-                    Clase.inicio >= clase.inicio)
-            .order_by(Clase.inicio).all())
 
 
 def _respuesta(cuerpo, pendientes, estado=200):
@@ -162,60 +142,27 @@ def buscar_estudiante():
 @bp.put("/clases/<int:clase_id>")
 @requiere("docente")
 def reagendar(clase_id):
-    """Caso de uso «Reagendar una clase» (FPI-06)."""
+    """Caso de uso "Reagendar una clase" (FPI-06). Las reglas viven en servicio_clases."""
     clase = _clase_propia(clase_id)
     datos = request.get_json(silent=True) or {}
-    if clase.estado != "activa":
-        raise ErrorApi(400, "La clase está cancelada")
-    if clase.fin <= ahora():
-        raise ErrorApi(400, "La clase ya finalizó y no se puede modificar")
-    alcance = _leer_alcance(datos, clase)
+    servicio_clases.exigir_modificable(clase)
+    alcance = servicio_clases.validar_alcance(datos.get("alcance", "ocurrencia"), clase)
+    cambios = servicio_clases.CambiosClase(
+        materia=(horario.leer_materia(datos["materia"]) if "materia" in datos
+                 else clase.materia),
+        inicio=(horario.leer_fecha_hora(datos["inicio"]) if "inicio" in datos
+                else clase.inicio),
+        duracion_min=(horario.leer_duracion(datos["duracion_min"]) if "duracion_min" in datos
+                      else clase.duracion_min),
+        estudiantes=(_leer_estudiantes(datos["estudiantes"]) if "estudiantes" in datos
+                     else list(clase.estudiantes)),
+        alcance=alcance)
 
-    materia = horario.leer_materia(datos["materia"]) if "materia" in datos else clase.materia
-    inicio = horario.leer_fecha_hora(datos["inicio"]) if "inicio" in datos else clase.inicio
-    duracion = (horario.leer_duracion(datos["duracion_min"]) if "duracion_min" in datos
-                else clase.duracion_min)
-    estudiantes = (_leer_estudiantes(datos["estudiantes"]) if "estudiantes" in datos
-                   else list(clase.estudiantes))
-
-    grupo = _grupo(clase, alcance)
-    desfase = inicio - clase.inicio
-    nuevos = [(c, c.inicio + desfase) for c in grupo]
-    cambia_horario = desfase != timedelta(0) or duracion != clase.duracion_min
-    if cambia_horario:
-        horario.exigir_futuro(inicio)
-        horario.bloquear_agenda(g.usuario.id)
-        horario.validar_disponibilidad(g.usuario.id, [(n, duracion) for _, n in nuevos],
-                                       excluir_ids=[c.id for c in grupo])
-
-    anteriores = set(clase.estudiantes)
-    actuales = set(estudiantes)
-    if not cambia_horario and materia == clase.materia and anteriores == actuales:
-        # HU-04, caso límite: sin cambio real no se envía ningún aviso.
+    resultado = servicio_clases.reagendar(g.usuario.id, clase, cambios)
+    if not resultado.hubo_cambios:
         return _respuesta({"clase": clase.a_dict(), "cambios": False}, [])
-
-    anterior = (clase.inicio, clase.fin)
-    for c, nuevo_inicio in nuevos:
-        c.materia = materia
-        c.programar(nuevo_inicio, duracion)
-        c.estudiantes = estudiantes
-    if alcance == "serie" and clase.serie is not None:
-        clase.serie.materia = materia
-    db.session.flush()
-
-    sufijo = "" if len(grupo) == 1 else \
-        f" Aplica también a las siguientes {len(grupo) - 1} clases."
-    siguen = [e for e in estudiantes if e in anteriores]
-    nuevos_alumnos = [e for e in estudiantes if e not in anteriores]
-    retirados = [e for e in anteriores if e not in actuales]
-    avisos = []
-    if cambia_horario:
-        avisos += notificaciones.avisar(clase, "cambio", siguen, anterior=anterior, sufijo=sufijo)
-    avisos += notificaciones.avisar(clase, "creada", nuevos_alumnos, sufijo=sufijo)
-    avisos += notificaciones.avisar(clase, "retirado", retirados, sufijo=sufijo)
-    pendientes = notificaciones.despachar(avisos)
     return _respuesta({"clase": clase.a_dict(), "cambios": True,
-                       "clases_afectadas": len(grupo)}, pendientes)
+                       "clases_afectadas": len(resultado.clases)}, resultado.pendientes)
 
 
 @bp.post("/clases/<int:clase_id>/cancelar")
@@ -223,21 +170,8 @@ def reagendar(clase_id):
 def cancelar(clase_id):
     clase = _clase_propia(clase_id)
     datos = request.get_json(silent=True) or {}
-    if clase.estado != "activa":
-        raise ErrorApi(400, "La clase ya estaba cancelada")
-    if clase.fin <= ahora():
-        # BUG-01: una clase que ya se dicto no se cancela ni genera avisos falsos.
-        raise ErrorApi(400, "La clase ya finalizo y no se puede cancelar")
-    alcance = _leer_alcance(datos, clase)
-    grupo = _grupo(clase, alcance)
-    for c in grupo:
-        c.estado = "cancelada"
-    db.session.flush()
-    sufijo = "" if len(grupo) == 1 else \
-        f" También se cancelan las siguientes {len(grupo) - 1} clases de la franja."
-    pendientes = notificaciones.despachar(
-        notificaciones.avisar(clase, "cancelada", list(clase.estudiantes), sufijo=sufijo))
-    return _respuesta({"canceladas": [c.id for c in grupo]}, pendientes)
+    resultado = servicio_clases.cancelar(clase, datos.get("alcance", "ocurrencia"))
+    return _respuesta({"canceladas": [c.id for c in resultado.clases]}, resultado.pendientes)
 
 
 # ---------- Docente o estudiante inscrito ----------
