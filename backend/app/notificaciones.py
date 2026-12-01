@@ -107,9 +107,19 @@ def _a_estudiantes(estudiantes, tipo, titulo, mensaje, **campos):
     return creadas
 
 
-def despachar(notificaciones):
-    """Intenta entregar cada aviso. Devuelve los que quedaron pendientes."""
-    db.session.flush()
+def confirmar_y_entregar(notificaciones):
+    """Guarda el cambio y sus avisos y solo despues los entrega (FPI-11, refactorizacion 2).
+
+    Antes el commit ocurria despues de llamar al proveedor: si fallaba, el estudiante ya
+    tenia un aviso de un cambio que no quedo guardado. Ahora, si el commit falla, la
+    excepcion sale antes de enviar nada. Devuelve los avisos que quedaron pendientes.
+    """
+    db.session.commit()
+    return entregar(notificaciones)
+
+
+def entregar(notificaciones):
+    """Intenta entregar avisos ya guardados; solo actualiza su estado de entrega."""
     pendientes = []
     maximo = current_app.config["NOTIFICACION_MAX_INTENTOS"]
     for notificacion in notificaciones:
@@ -130,4 +140,4 @@ def despachar(notificaciones):
 
 def reintentar_pendientes():
     pendientes = Notificacion.query.filter_by(estado="pendiente").all()
-    return len(pendientes), len(despachar(pendientes))
+    return len(pendientes), len(entregar(pendientes))

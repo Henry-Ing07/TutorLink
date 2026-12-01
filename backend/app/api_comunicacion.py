@@ -58,7 +58,7 @@ def crear_anuncio():
     db.session.flush()
     avisos = notificaciones.avisar_anuncio(anuncio, g.usuario, estudiantes)
     anuncio.destinatarios = len(avisos)
-    pendientes = notificaciones.despachar(avisos)
+    pendientes = notificaciones.confirmar_y_entregar(avisos)
     return jsonify({"anuncio": anuncio.a_dict(),
                     "avisos_pendientes": len(pendientes)}), 201
 
@@ -135,7 +135,7 @@ def enviar_mensaje(otro_id):
     mensaje = Mensaje(remitente_id=g.usuario.id, destinatario_id=otro_id, texto=texto)
     db.session.add(mensaje)
     db.session.flush()
-    notificaciones.despachar(notificaciones.avisar_mensaje(mensaje, g.usuario))
+    notificaciones.confirmar_y_entregar(notificaciones.avisar_mensaje(mensaje, g.usuario))
     return jsonify(mensaje.a_dict(g.usuario.id)), 201
 
 
