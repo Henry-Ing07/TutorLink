@@ -77,7 +77,7 @@ def crear_clase():
     clase.programar(inicio, duracion)
     db.session.add(clase)
     db.session.flush()
-    pendientes = notificaciones.despachar(
+    pendientes = notificaciones.confirmar_y_entregar(
         notificaciones.avisar(clase, "creada", estudiantes))
     return _respuesta({"id": clase.id, "clase": clase.a_dict()}, pendientes, 201)
 
@@ -113,7 +113,7 @@ def crear_serie():
     db.session.flush()
     avisos = notificaciones.avisar(clases[0], "creada", estudiantes,
                                    sufijo=f" Se repite cada semana ({len(clases)} clases).")
-    pendientes = notificaciones.despachar(avisos)
+    pendientes = notificaciones.confirmar_y_entregar(avisos)
     return _respuesta({"serie_id": serie.id, "clases": [c.resumen() for c in clases]},
                       pendientes, 201)
 
@@ -213,7 +213,7 @@ def reagendar(clase_id):
         avisos += notificaciones.avisar(clase, "cambio", siguen, anterior=anterior, sufijo=sufijo)
     avisos += notificaciones.avisar(clase, "creada", nuevos_alumnos, sufijo=sufijo)
     avisos += notificaciones.avisar(clase, "retirado", retirados, sufijo=sufijo)
-    pendientes = notificaciones.despachar(avisos)
+    pendientes = notificaciones.confirmar_y_entregar(avisos)
     return _respuesta({"clase": clase.a_dict(), "cambios": True,
                        "clases_afectadas": len(grupo)}, pendientes)
 
@@ -235,7 +235,7 @@ def cancelar(clase_id):
     db.session.flush()
     sufijo = "" if len(grupo) == 1 else \
         f" También se cancelan las siguientes {len(grupo) - 1} clases de la franja."
-    pendientes = notificaciones.despachar(
+    pendientes = notificaciones.confirmar_y_entregar(
         notificaciones.avisar(clase, "cancelada", list(clase.estudiantes), sufijo=sufijo))
     return _respuesta({"canceladas": [c.id for c in grupo]}, pendientes)
 
