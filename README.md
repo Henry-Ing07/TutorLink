@@ -61,6 +61,10 @@ Usuarios de demostración (todos con la contraseña `tutorlink123`):
 Si la base de datos es de una versión anterior (sin las tablas `anuncios` y `mensajes`), bórrala
 (`backend/instance/tutorlink.db`) y vuelve a ejecutar `init-db` y `seed`.
 
+Desde v0.2.0 hay una tabla nueva para el bloqueo por intentos (`intentos_fallidos`, ADR-0009).
+En una base existente basta con volver a ejecutar `flask --app wsgi init-db`: crea la tabla
+que falta sin borrar los datos.
+
 Pruebas y estilo (DoD puntos 2 y 3):
 
 ```bash

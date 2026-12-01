@@ -3,8 +3,9 @@ from datetime import datetime
 
 from flask import Blueprint, g, jsonify, request
 
+from . import bloqueo
 from .extensions import db
-from .models import ROLES, Usuario
+from .models import ROLES, BitacoraSeguridad, Usuario
 from .seguridad import (AVISOS, ErrorApi, emitir_token, hashear_password, requiere,
                         verificar_password)
 
@@ -60,11 +61,24 @@ def login():
     datos = request.get_json(silent=True) or {}
     email = datos.get("email")
     password = datos.get("password")
-    usuario = None
-    if isinstance(email, str) and isinstance(password, str):
-        usuario = Usuario.query.filter_by(email=email.strip().lower()).first()
-    if usuario is None or not verificar_password(password, usuario.password_hash):
+    email = email.strip().lower() if isinstance(email, str) else None
+    usuario = Usuario.query.filter_by(email=email).first() if email else None
+
+    # RF-06 / CP-12: con el correo bloqueado no se revisa la contrasena.
+    restantes = bloqueo.minutos_restantes(email) if email else None
+    if restantes is not None:
+        db.session.add(BitacoraSeguridad(usuario_id=usuario.id if usuario else None,
+                                         evento="login_bloqueado", recurso="auth:login"))
+        db.session.commit()
+        raise ErrorApi(429, f"Demasiados intentos fallidos. Intenta de nuevo en "
+                            f"{restantes} minuto(s).")
+
+    if (usuario is None or not isinstance(password, str)
+            or not verificar_password(password, usuario.password_hash)):
+        if email:
+            bloqueo.registrar_fallo(email)
         raise ErrorApi(401, "Correo o contraseña incorrectos")
+    bloqueo.limpiar(email)
     return jsonify(_credenciales(usuario))
 
 

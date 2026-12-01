@@ -214,3 +214,13 @@ class BitacoraSeguridad(db.Model):
     evento = db.Column(db.String(40), nullable=False)
     recurso = db.Column(db.String(120), nullable=False)
     creado_en = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class IntentoFallido(db.Model):
+    """Inicio de sesion fallido (RF-06, CP-12). Tabla aparte: create_all la agrega a una base
+    existente sin migraciones (ADR-0009)."""
+    __tablename__ = "intentos_fallidos"
+
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.String(120), nullable=False, index=True)
+    creado_en = db.Column(db.DateTime, nullable=False)
