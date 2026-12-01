@@ -225,6 +225,9 @@ def cancelar(clase_id):
     datos = request.get_json(silent=True) or {}
     if clase.estado != "activa":
         raise ErrorApi(400, "La clase ya estaba cancelada")
+    if clase.fin <= ahora():
+        # BUG-01: una clase que ya se dicto no se cancela ni genera avisos falsos.
+        raise ErrorApi(400, "La clase ya finalizo y no se puede cancelar")
     alcance = _leer_alcance(datos, clase)
     grupo = _grupo(clase, alcance)
     for c in grupo:
