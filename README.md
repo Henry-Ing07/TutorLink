@@ -39,6 +39,18 @@ docs/      Definition of Done, ADRs y contrato de la API
 Arquitectura: monolito por capas con una base de datos relacional y un backend único
 (FPI-03: se rechazó la propuesta de microservicios por sobrediseño).
 
+## Flujo de trabajo (FPI-13)
+
+- **GitHub Flow**: `main` es la linea base protegida. Todo cambio se hace en una rama de corta
+  vida (`feat/...`, `fix/...`, `refactor/...`, `ci/...`) y entra a `main` solo por Pull Request.
+- **Revision**: cada PR usa la lista de chequeo de la plantilla (Definition of Done).
+- **CI**: GitHub Actions ejecuta build, lint y pruebas del backend y de la app en cada PR
+  (`.github/workflows/ci.yml`). Un PR con el pipeline en rojo no se fusiona.
+- **Versiones**: SemVer (`vMAYOR.MENOR.PARCHE`). La serie `0.x` indica que el MVP aun esta en
+  validacion con los tutores.
+- **Defectos**: se registran como issues con identificador `BUG-NN`, pasos de reproduccion,
+  resultado esperado y obtenido, y entorno.
+
 ## Ejecutar el backend
 
 Requisitos: Python 3.11+.
